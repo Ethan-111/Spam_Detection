@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.python-version
+.DS_Store
+.idea
+
+# Virtual environments
+.venv
+
+# Data
+data/email_spam.csv
+data/sms_spam.csv
