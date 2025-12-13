@@ -88,6 +88,7 @@ MLFLOW_EXPERIMENT_NAME = "spam_detection_nlp_pipeline"
 # Metrics to calculate (classification)
 # (You implemented these later in the notebook; keeping them here for the evaluator)
 METRICS = ["accuracy", "precision", "recall"]
+N_SPLITS = 5  # Standard number of folds for cross-validation
 
 # =============================================================================
 # HELPERS
