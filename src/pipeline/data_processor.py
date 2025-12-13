@@ -176,3 +176,93 @@ class DataProcessor:
 
         logger.success("Extraction completed")
         return messages, labels
+    
+    def split_train_eval_sms(self, sms_messages, sms_labels, test_size=TRAIN_TEST_SPLIT_SIZE, random_state=RANDOM_STATE):
+        """
+        Split SMS dataset in@ training and testing sets.
+
+        Creates a standard train-test split for SMS spam detection evaluation.
+        Uses stratified sampling to maintain class distribution across splits.
+
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+        """
+        logger = get_logger()
+        logger.substep("Splitting Strategy - Train/Eval SMS")
+
+        # Train-test split with stratification to preserve spam/ham ratio
+        train_messages, test_messages, train_labels, test_labels = train_test_split(
+            sms_messages,
+            sms_labels,
+            test_size=test_size,
+            random_state=random_state,
+            stratify=sms_labels,
+        )
+
+        # Logging
+        with logger.indent():
+            logger.info("Split completed (SMS)")
+            logger.data_info(f"Train size: {len(train_messages)}, Test size: {len(test_messages)}")
+
+        return train_messages, test_messages, train_labels, test_labels
+    
+    def split_train_eval_email(self, email_messages, email_labels, test_size=TRAIN_TEST_SPLIT_SIZE, random_state=RANDOM_STATE):
+        """
+        Split email dataset into training and testing sets.
+
+        Creates a standard train-test split for email spam detection evaluation.
+        Maintains consistent splitting parameters with SMS evaluation for fair comparison.
+
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+        """
+        logger = get_logger()
+        logger.substep("Splitting Strategy - Train/Eval Email")
+
+        # TODO Train-test split with stratification to preserve spam/ham ratio
+        train_messages, test_messages, train_labels, test_labels = train_test_split(
+            email_messages,
+            email_labels,
+            test_size=test_size,
+            random_state=random_state,
+            stratify=email_labels,
+        )
+
+        # Logging
+        with logger.indent():
+            logger.info("Split completed (Email)")
+            logger.data_info(f"Train size: {len(train_messages)}, Test size: {len(test_messages)}")
+
+        return train_messages, test_messages, train_labels, test_labels
+    
+    def split_train_sms_eval_email(self, sms_messages, sms_labels, email_messages, email_labels):
+        """
+        Prepare data for cross-domain transfer learning experiment.
+
+        Uses entire SMS dataset for training and entire email dataset for testing.
+        No random splitting is performed.
+
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+        """
+        logger = get_logger()
+        logger.substep("Splitting Strategy - Train on SMS / Eval on Email")
+
+        # No splitting: full datasets used for cross-domain evaluation
+        train_messages = sms_messages
+        train_labels = sms_labels
+        test_messages = email_messages
+        test_labels = email_labels
+
+        # Logging
+        with logger.indent():
+            logger.data_info(f"Train size (SMS): {len(train_messages)}")
+            logger.data_info(f"Test size (Email): {len(test_messages)}")
+
+        return train_messages, test_messages, train_labels, test_labels
