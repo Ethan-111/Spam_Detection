@@ -121,3 +121,80 @@ class FeatureEngineer:
             )
 
         return self.vectorizer
+
+        # Feature matrix creation
+    def fit_transform_train(
+        self, training_messages: Union[pd.Series, np.ndarray, list]
+    ) -> sparse.spmatrix:
+        """
+        Fit the vectorizer on training messages and return the training matrix.
+
+        Notebook alignment (section 4.2):
+        - X_train = vectorizer.fit_transform(training_messages)
+
+        Args:
+            training_messages: Iterable/Series of raw message strings.
+
+        Returns:
+            Sparse feature matrix for training messages.
+        """
+        logger = get_logger()
+        logger.substep("Creating Training Feature Matrix")
+
+        # Ensure we have a vectorizer to fit.
+        if self.vectorizer is None:
+            self.build_vectorizer()
+
+        # Convert to a simple 1D iterable (CountVectorizer expects an iterable of strings).
+        messages = pd.Series(training_messages).astype(str)
+
+        # Fit + transform (train only).
+        X_train = self.vectorizer.fit_transform(messages)
+
+        # Cache feature names for later inspection.
+        self.feature_names_ = self.vectorizer.get_feature_names_out()
+
+        # Logging
+        logger.success(
+            f"Training feature matrix created: shape={X_train.shape}, vocab_size={len(self.feature_names_)}"
+        )
+
+        return X_train
+
+    def transform_test(
+        self, testing_messages: Union[pd.Series, np.ndarray, list]
+    ) -> sparse.spmatrix:
+        """
+        Transform test messages using the already fitted vectorizer.
+
+        Notebook alignment (section 4.2):
+        - X_test = vectorizer.transform(testing_messages)
+
+        Args:
+            testing_messages: Iterable/Series of raw message strings.
+
+        Returns:
+            Sparse feature matrix for test messages.
+        """
+        logger = get_logger()
+        logger.substep("Creating Testing Feature Matrix")
+
+        # We must have a fitted vectorizer to ensure consistent vocabulary.
+        if self.vectorizer is None:
+            raise RuntimeError(
+                "Vectorizer is not initialized. Call `fit_transform_train` first."
+            )
+
+        # CountVectorizer exposes vocabulary_ only after fitting.
+        if not hasattr(self.vectorizer, "vocabulary_") or self.vectorizer.vocabulary_ is None:
+            raise RuntimeError(
+                "Vectorizer is not fitted. Call `fit_transform_train` before `transform_test`."
+            )
+
+        messages = pd.Series(testing_messages).astype(str)
+        X_test = self.vectorizer.transform(messages)
+
+        # Logging
+        logger.success(f"Testing feature matrix created: shape={X_test.shape}")
+
+        return X_test
