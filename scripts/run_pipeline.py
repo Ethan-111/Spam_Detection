@@ -6,6 +6,7 @@ import pandas as pd
 from sklearn.metrics import confusion_matrix
 import sys
 from pathlib import Path
+
 # Pour que le script puisse trouver le module src
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
@@ -59,6 +60,18 @@ def parse_args():
     )
 
     return parser.parse_args()
+
+
+def print_metrics_summary(metrics, tp, fp, fn, tn):
+    print("=== Evaluation Metrics ===")
+    print(f"Accuracy : {metrics['accuracy']:.4f}")
+    print(f"Precision: {metrics['precision']:.4f}")
+    print(f"Recall   : {metrics['recall']:.4f}")
+    print(f"F1-score : {metrics['f1']:.4f}")
+    print("Confusion Matrix:")
+    print(f"  TP: {int(tp):<3} | FP: {int(fp)}")
+    print(f"  FN: {int(fn):<3} | TN: {int(tn)}")
+    print("==========================")
 
 
 def make_dataframe(messages, labels):
@@ -190,13 +203,17 @@ def run_pipeline(args):
         }
     )
 
+    print_metrics_summary(metrics, tp, fp, fn, tn)
+
 
 def main():
     args = parse_args()
 
     mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
 
-    with mlflow.start_run():
+    vectorizer_name = "count"
+    run_name = f"spam_lr_{args.scenario}_{vectorizer_name}_{args.max_features}"
+    with mlflow.start_run(run_name=run_name):
         run_pipeline(args)
 
 
