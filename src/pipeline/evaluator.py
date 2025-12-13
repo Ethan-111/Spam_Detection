@@ -3,15 +3,15 @@ class Evaluator:
     Core evaluator for Spam Detection models.
     """
  
-import pandas as pd
-import numpy as np
-from sklearn.model_selection import StratifiedKFold, GridSearchCV
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+    import pandas as pd
+    import numpy as np
+    from sklearn.model_selection import StratifiedKFold, GridSearchCV
+    from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
 
-import mlflow
+    import mlflow
 
-from utils.config import N_SPLITS, RANDOM_STATE, POS_LABEL
-from utils.logger import get_logger, LogLevel
+    from utils.config import N_SPLITS, RANDOM_STATE, POS_LABEL
+    from utils.logger import get_logger, LogLevel
 
 
 
@@ -46,7 +46,7 @@ from utils.logger import get_logger, LogLevel
         return metrics
 
 
- def cross_validate_model(self, model, X, y):
+    def cross_validate_model(self, model, X, y):
         """
         Perform cross-validation using StratifiedKFold.
     
@@ -109,3 +109,43 @@ from utils.logger import get_logger, LogLevel
             print(f"  Average: F1-Score={cv_results['f1_mean']:.3f}±{cv_results['f1_std']:.3f}")
         
         return cv_results
+
+    def hyperparameter_optimization_cv(self, model, param_grid, X, y):
+            """
+            Perform hyperparameter optimization using GridSearchCV.
+            
+            Args:
+                param_grid: Dictionary of hyperparameters to search
+                X: Feature matrix
+                y: Target variable
+                
+            Returns:
+                Tuple of (best_model, best_params, best_score)
+            """
+            logger = get_logger()
+            logger.info(f"Optimizing hyperparameters for {model.__class__.__name__}...", LogLevel.NORMAL)
+            
+            cv_strategy = StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=RANDOM_STATE)
+                
+            scoring = 'f1' 
+
+            grid_search = GridSearchCV(
+                estimator=model,
+                param_grid=param_grid,
+                scoring=scoring,
+                cv=cv_strategy,
+                verbose=1, 
+                n_jobs=-1  
+            )
+
+            grid_search.fit(X, y)
+
+            best_score = grid_search.best_score_ 
+            best_params = grid_search.best_params_
+            best_model = grid_search.best_estimator_
+            
+            logger.success(f"Best F1-Score: {best_score:.3f}")
+            if logger.level >= LogLevel.NORMAL:
+                print(f"  Best parameters: {best_params}")
+            
+            return best_model, best_params, best_score
