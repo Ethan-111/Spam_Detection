@@ -100,3 +100,79 @@ class DataProcessor:
         # Basic sanity checks on labels
         if df[label_col].isnull().any():
             logger.warning(f"{dataset_name}: label column contains missing values")
+
+    def remove_duplicates(self, sms_df, email_df):
+        """
+        Remove duplicate rows from both datasets.
+
+        Mirrors notebook logic: checks duplicates and drops them in-place on copies.
+
+        Args:
+            sms_df: SMS DataFrame
+            email_df: Email DataFrame
+
+        Returns:
+            Tuple of (sms_dedup, email_dedup)
+        """
+        logger = get_logger()
+        logger.substep("Removing Duplicates")
+
+        # Make copies to avoid modifying originals
+        sms = sms_df.copy()
+        email = email_df.copy()
+
+        # Count duplicates before cleaning
+        sms_dups_before = sms.duplicated().sum()
+        email_dups_before = email.duplicated().sum()
+
+        # Logging
+        with logger.indent():
+            logger.info(f"Before cleaning - SMS duplicates: {sms_dups_before}")
+            logger.info(f"Before cleaning - Email duplicates: {email_dups_before}")
+
+        # Remove duplicates
+        sms.drop_duplicates(inplace=True, ignore_index=True)
+        email.drop_duplicates(inplace=True, ignore_index=True)
+
+        # Count duplicates after cleaning
+        sms_dups_after = sms.duplicated().sum()
+        email_dups_after = email.duplicated().sum()
+
+        # Logging
+        with logger.indent():
+            logger.info(f"After cleaning - SMS duplicates: {sms_dups_after}")
+            logger.info(f"After cleaning - Email duplicates: {email_dups_after}")
+            logger.info(f"Dataset sizes after deduplication - SMS: {len(sms)} rows, Email: {len(email)} rows")
+
+        logger.success("Deduplication completed")
+        return sms, email    
+        
+    def extract_messages_and_labels(self, df, dataset_name="dataset", text_col=TEXT_COL, label_col=LABEL_COL):
+        """
+        Extract message texts and labels from a dataset.
+
+        Args:
+            df: DataFrame containing text and labels
+            dataset_name: Name used for logging
+            text_col: Text column name
+            label_col: Label column name
+
+        Returns:
+            Tuple of (messages_series, labels_series)
+        """
+        logger = get_logger()
+        logger.substep(f"Extracting Messages and Labels ({dataset_name})")
+
+        # Validate schema before extracting
+        self.validate_schema(df, dataset_name=dataset_name, text_col=text_col, label_col=label_col)
+
+        # Extract series for easier downstream handling
+        messages = df[text_col]
+        labels = df[label_col]
+
+        # Logging
+        with logger.indent():
+            logger.data_info(f"{dataset_name} - messages: {messages.shape}, labels: {labels.shape}")
+
+        logger.success("Extraction completed")
+        return messages, labels
