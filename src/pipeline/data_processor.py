@@ -266,3 +266,38 @@ class DataProcessor:
             logger.data_info(f"Test size (Email): {len(test_messages)}")
 
         return train_messages, test_messages, train_labels, test_labels
+    
+    def split_train_eval_combined(self, sms_messages, sms_labels, email_messages, email_labels, test_size=TRAIN_TEST_SPLIT_SIZE, random_state=RANDOM_STATE,):
+        """
+        Combine SMS and email datasets for unified training and testing.
+
+        Merges both datasets and creates a mixed train-test split.
+        Uses stratified sampling to maintain global class distribution.
+
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+        """
+        logger = get_logger()
+        logger.substep("Splitting Strategy - Train/Eval Combined")
+
+        # Combine messages and labels
+        all_messages = pd.concat([sms_messages, email_messages], ignore_index=True)
+        all_labels = pd.concat([sms_labels, email_labels], ignore_index=True)
+
+        # Train-test split with stratification to preserve global spam/ham ratio
+        train_messages, test_messages, train_labels, test_labels = train_test_split(
+            all_messages,
+            all_labels,
+            test_size=test_size,
+            random_state=random_state,
+            stratify=all_labels,
+        )
+
+        # Logging
+        with logger.indent():
+            logger.info("Split completed (Combined)")
+            logger.data_info(f"Train size: {len(train_messages)}, Test size: {len(test_messages)}")
+
+        return train_messages, test_messages, train_labels, test_labels
