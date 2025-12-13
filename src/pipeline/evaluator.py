@@ -1,17 +1,18 @@
+import numpy as np
+import pandas as pd
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+from sklearn.model_selection import StratifiedKFold, GridSearchCV
+
+import mlflow
+
+from utils.config import N_SPLITS, RANDOM_STATE, POS_LABEL
+from utils.logger import get_logger, LogLevel
+
+
 class Evaluator:
     """
     Core evaluator for Spam Detection models.
     """
- 
-    import pandas as pd
-    import numpy as np
-    from sklearn.model_selection import StratifiedKFold, GridSearchCV
-    from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
-
-    import mlflow
-
-    from utils.config import N_SPLITS, RANDOM_STATE, POS_LABEL
-    from utils.logger import get_logger, LogLevel
 
 
 

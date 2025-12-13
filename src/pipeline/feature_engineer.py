@@ -199,7 +199,7 @@ class FeatureEngineer:
 
         return X_test
 
-        def create_feature_matrices(
+    def create_feature_matrices(
         self,
         train_df: pd.DataFrame,
         test_df: pd.DataFrame,
