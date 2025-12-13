@@ -301,3 +301,120 @@ class DataProcessor:
             logger.data_info(f"Train size: {len(train_messages)}, Test size: {len(test_messages)}")
 
         return train_messages, test_messages, train_labels, test_labels
+    
+    def balance_training_data(self, training_messages, training_labels, text_col=TEXT_COL, label_col=LABEL_COL, random_state=RANDOM_STATE,):
+        """
+        Balance training data by oversampling the minority class.
+
+        Addresses class imbalance by randomly sampling additional instances
+        from the underrepresented class until both classes have equal frequency.
+
+        Parameters
+        ----------
+        training_messages : pandas.Series
+            Training text messages
+        training_labels : pandas.Series
+            Corresponding class labels (0 for ham, 1 for spam)
+
+        Returns
+        -------
+        tuple
+            Tuple containing (balanced_messages, balanced_labels)
+        """
+        logger = get_logger()
+        logger.substep("Balancing Training Data (Oversampling)")
+
+        # Compute label counts
+        counts = training_labels.value_counts()
+        with logger.indent():
+            logger.info("Training label distribution before balancing:")
+            for k, v in counts.to_dict().items():
+                logger.info(f"  - {k}: {v}")
+
+        # If already balanced, return as-is
+        if counts.min() == counts.max():
+            logger.success("Training data is already balanced")
+            return training_messages, training_labels
+
+        # Determine minority class and how many samples to add
+        label_to_oversample = counts.idxmin()
+        diff = int(counts.max() - counts.min())
+
+        # Build a temporary training DataFrame for easier sampling
+        training_data = pd.concat(
+            [training_messages.rename(text_col), training_labels.rename(label_col)],
+            axis=1,
+        )
+
+        if label_col not in training_data.columns or text_col not in training_data.columns:
+            raise ValueError("Failed to construct training_data for balancing (missing columns after concat)")
+
+        draw_from = training_data[training_data[label_col] == label_to_oversample]
+        if len(draw_from) == 0:
+            raise ValueError("Cannot oversample: minority class has 0 samples")
+
+        # Oversample by drawing 'diff' additional rows from minority class
+        # Note: notebook uses sample(random_state=RANDOM_STATE) inside the loop.
+        #       We keep the same deterministic behavior here for full alignment.
+        for _ in range(diff):
+            sample = draw_from.sample(random_state=random_state)
+            training_data = pd.concat([training_data, sample], ignore_index=True)
+
+        balanced_messages = training_data[text_col]
+        balanced_labels = training_data[label_col]
+
+        # Logging
+        counts_after = balanced_labels.value_counts()
+        with logger.indent():
+            logger.info("Label counts after balancing:")
+            for k, v in counts_after.to_dict().items():
+                logger.info(f"  - {k}: {v}")
+
+        logger.success("Balancing completed")
+        return balanced_messages, balanced_labels
+    
+    def load_and_prepare_base(self, deduplicate=True, text_col=TEXT_COL, label_col=LABEL_COL,):
+        """
+        Convenience method to load data, optionally deduplicate, and extract messages/labels.
+
+        This is a pipeline-friendly helper that prepares the base artifacts needed
+        for splitting strategies and balancing.
+
+        Args:
+            deduplicate: Whether to remove duplicates from both datasets
+            text_col: Text column name
+            label_col: Label column name
+
+        Returns:
+            Dict containing:
+                - sms_df, email_df
+                - sms_messages, sms_labels
+                - email_messages, email_labels
+        """
+        logger = get_logger()
+        logger.substep("Loading and Preparing Base Artifacts")
+
+        # Load raw data
+        sms_df, email_df = self.load_data()
+
+        # Optionally remove duplicates
+        if deduplicate:
+            sms_df, email_df = self.remove_duplicates(sms_df, email_df)
+
+        # Extract messages and labels for each dataset
+        sms_messages, sms_labels = self.extract_messages_and_labels(
+            sms_df, dataset_name="SMS", text_col=text_col, label_col=label_col
+        )
+        email_messages, email_labels = self.extract_messages_and_labels(
+            email_df, dataset_name="Email", text_col=text_col, label_col=label_col
+        )
+
+        logger.success("Base preparation completed")
+        return {
+            "sms_df": sms_df,
+            "email_df": email_df,
+            "sms_messages": sms_messages,
+            "sms_labels": sms_labels,
+            "email_messages": email_messages,
+            "email_labels": email_labels,
+        }
