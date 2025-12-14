@@ -181,69 +181,69 @@ class TestRunner:
         else:
             print("\n❌ Some tests failed!")
 
-    def main() -> int:
-        parser = argparse.ArgumentParser(
-            description="Run technical validation tests for Spam Detection ML Pipeline",
-            formatter_class=argparse.RawDescriptionHelpFormatter,
-            epilog="""
-    Examples:
-    python scripts/run_tests.py
-    python scripts/run_tests.py --verbose
-    python scripts/run_tests.py -m data_processor
-    python scripts/run_tests.py --list
-            """,
-        )
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run technical validation tests for Spam Detection ML Pipeline",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+python scripts/run_tests.py
+python scripts/run_tests.py --verbose
+python scripts/run_tests.py -m data_processor
+python scripts/run_tests.py --list
+        """,
+    )
 
-        parser.add_argument(
-            "-m",
-            "--module",
-            type=str,
-            default=None,
-            help="Run a specific test module (without 'test_' prefix), e.g. data_processor",
-        )
-        parser.add_argument(
-            "--verbose",
-            action="store_true",
-            help="Enable verbose pytest output",
-        )
-        parser.add_argument(
-            "--list",
-            action="store_true",
-            help="List discovered Spam Detection test modules and exit",
-        )
+    parser.add_argument(
+        "-m",
+        "--module",
+        type=str,
+        default=None,
+        help="Run a specific test module (without 'test_' prefix), e.g. data_processor",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose pytest output",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="List discovered Spam Detection test modules and exit",
+    )
 
-        args = parser.parse_args()
+    args = parser.parse_args()
 
-        runner = TestRunner(verbose=args.verbose)
-        runner.start_time = time.time()
+    runner = TestRunner(verbose=args.verbose)
+    runner.start_time = time.time()
 
-        runner.print_header("Spam Detection ML Pipeline - Test Runner")
+    runner.print_header("Spam Detection ML Pipeline - Test Runner")
 
-        if not runner.check_dependencies() or not runner.check_project_structure():
+    if not runner.check_dependencies() or not runner.check_project_structure():
+        return 1
+
+    modules = runner.get_available_modules()
+    if args.list:
+        runner.print_step("Available Spam Detection test modules:")
+        for m in modules:
+            print(f"  • {m}")
+        return 0
+
+    success = False
+    if args.module:
+        if args.module not in modules:
+            runner.print_error(
+                f"Unknown module '{args.module}'. Use --list to see available modules."
+            )
             return 1
+        success = runner.run_pytest_module(args.module)
+        runner.results[args.module] = success
+    else:
+        success = runner.run_all_tests()
 
-        modules = runner.get_available_modules()
-        if args.list:
-            runner.print_step("Available Spam Detection test modules:")
-            for m in modules:
-                print(f"  • {m}")
-            return 0
-
-        success = False
-        if args.module:
-            if args.module not in modules:
-                runner.print_error(
-                    f"Unknown module '{args.module}'. Use --list to see available modules."
-                )
-                return 1
-            success = runner.run_pytest_module(args.module)
-            runner.results[args.module] = success
-        else:
-            success = runner.run_all_tests()
-
-        runner.print_summary()
-        return 0 if success else 1
+    runner.print_summary()
+    return 0 if success else 1
 
 
-    if __name__ == "__main__":
-        raise SystemExit(main())
+if __name__ == "__main__":
+    raise SystemExit(main())
