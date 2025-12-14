@@ -89,3 +89,94 @@ class TestRunner:
             return False
 
         return True
+    
+
+
+    # Test discovery & execution
+    def get_available_modules(self):
+        """Return available Spam Detection test modules (without the 'test_' prefix)."""
+        modules = []
+        for test_file in sorted(self.tests_dir.glob("test_*.py")):
+            # test_<module>.py -> <module>
+            modules.append(test_file.stem[5:])
+        return modules
+
+    def run_pytest_module(self, module_name: str) -> bool:
+        """
+        Run tests for a specific module using pytest.
+
+        module_name: name without "test_" prefix (e.g. "data_processor")
+        """
+        test_file = self.tests_dir / f"test_{module_name}.py"
+        if not test_file.exists():
+            self.print_warning(f"Test file not found: {test_file}")
+            return False
+
+        self.print_step(f"Running {module_name} tests...")
+
+        pytest_args = [
+            str(test_file),
+            "--tb=short",
+        ]
+        if self.verbose:
+            pytest_args.extend(["-v", "-s"])
+
+        try:
+            rc = self._pytest.main(pytest_args)
+            if rc == 0:
+                self.print_success(f"{module_name} tests passed")
+                return True
+            self.print_error(f"{module_name} tests failed")
+            return False
+        except Exception as e:
+            self.print_error(f"Error running {module_name} tests: {e}")
+            return False
+
+    def run_all_tests(self) -> bool:
+        """Run all discovered Spam Detection test modules."""
+        modules = self.get_available_modules()
+        if not modules:
+            self.print_warning("No test modules found")
+            return False
+
+        self.print_step(f"Discovered {len(modules)} Spam Detection test module(s):")
+        for m in modules:
+            print(f"  • {m}")
+        print("")
+
+        all_ok = True
+        for module in modules:
+            ok = self.run_pytest_module(module)
+            self.results[module] = ok
+            all_ok = all_ok and ok
+            print("")
+
+        return all_ok
+
+    def print_summary(self) -> None:
+        """Print test execution summary."""
+        if not self.results:
+            return
+
+        elapsed = time.time() - self.start_time if self.start_time else 0.0
+        passed = sum(1 for ok in self.results.values() if ok)
+        total = len(self.results)
+
+        print("\n📋 TEST SUMMARY")
+        print("=" * 40)
+
+        for module, ok in self.results.items():
+            status = "PASSED" if ok else "FAILED"
+            icon = "✅" if ok else "❌"
+            print(f"{icon} {module:<35} {status}")
+
+        print("-" * 40)
+        print(f"Total modules : {total}")
+        print(f"Passed        : {passed}")
+        print(f"Failed        : {total - passed}")
+        print(f"Time          : {elapsed:.2f}s")
+
+        if passed == total:
+            print("\n🎉 All tests passed!")
+        else:
+            print("\n❌ Some tests failed!")
