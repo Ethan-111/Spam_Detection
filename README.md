@@ -1,5 +1,5 @@
 ## Auteurs 
-This project was made by Matthieu Goosse, Personnaz Ethân, Samson Ethan, Guillou Pol & Le Niniven Chloé
+This project was made by Matthieu Goosse, Ethân Personnaz, Ethan Samson, Pol Guillou & Chloé Le Niniven
 
 ## Overview
 
