@@ -81,6 +81,24 @@ Pour exécuter le pipeline
 ```bash
 uv run python scripts/run_pipeline.py
 ```
+## Tester la pipeline 
+Des fichiers de test ont été créés pour vérifier que l'ensemble des fonctions issues des modules de la pipeline `data_processor`, `feature_engineer`, `model_trainer` et `evaluator` soient fonctionnels.
+
+Pour lancer les tests sur tous les fichiers à la fois 
+```bash
+uv run python scripts/run_tests.py
+```
+
+Pour lancer les tests sur le module `feature_engineer`uniquement
+```bash
+uv run python scripts/run_tests.py --module feature_engineer
+```
+
+Options supplémentaires : 
+* `--verbose` pour avoir plus de détails sur les tests effectués ;
+* `--list` pour connaître la liste des modules qu'il est possible de tester ;
+
+
 ## Basic usage
 Lance le scénario SMS par défaut avec la configuration standard.
 
