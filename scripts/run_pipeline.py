@@ -23,6 +23,19 @@ from utils.config import (
 )
 
 SCENARIOS = ("sms", "email", "combined", "transfer")
+OPTIMIZATION_GRID = {
+    "token_pattern": [
+        r"(?u)\b\w+\b",
+        r"(?u)\b[A-Za-z]{2,}\b",
+        r"(?u)\S+",
+        r"(?u)\b\w+\b",
+    ],
+    "max_features": [1000, 2000, 5000, 10000],
+    "model_params": {
+        "C": [0.1, 1.0, 10.0],
+    }
+}
+
 
 
 def parse_args():
@@ -58,6 +71,12 @@ def parse_args():
         default="none",
         help="Stop words list name (e.g. 'english') or 'none'",
     )
+    parser.add_argument(
+        "--optimize",
+        action="store_true",
+        help="Run predefined hyperparameter optimization instead of single training"
+    )
+
 
     return parser.parse_args()
 
@@ -72,6 +91,20 @@ def print_metrics_summary(metrics, tp, fp, fn, tn):
     print(f"  TP: {int(tp):<3} | FP: {int(fp)}")
     print(f"  FN: {int(fn):<3} | TN: {int(tn)}")
     print("==========================")
+
+
+def print_optimization_summary(summary_info, test_f1):
+    print("=== Optimization Summary ===")
+    print("Model selection (cross-validation on TRAIN):")
+    print(f"  Best mean CV F1 : {summary_info['best_cv_score']:.3f}")
+    print("\nFinal evaluation (held-out TEST set):")
+    print(f"  Test F1         : {test_f1:.4f}")
+    print("\nSelected configuration:")
+    print(f"  token_pattern : {summary_info['vectorizer']['token_pattern']}")
+    print(f"  max_features  : {summary_info['vectorizer']['max_features']}")
+    for param_name, param_value in summary_info["model_params"].items():
+        print(f"  {param_name:<13}: {param_value}")
+    print("============================")
 
 
 def make_dataframe(messages, labels):
@@ -132,37 +165,115 @@ def run_pipeline(args):
     # -----------------------
     # 2. Feature engineering
     # -----------------------
-    engineer = FeatureEngineer(
-        token_regex=args.token_pattern,
-        max_features=args.max_features,
-    )
-
-    vectorizer = engineer.build_vectorizer()
-
-    lowercase = args.lowercase.lower() == "true"
-    stop_words = None if args.stop_words.lower() == "none" else args.stop_words
-
-    vectorizer.set_params(
-        lowercase=lowercase,
-        stop_words=stop_words,
-    )
-
-    X_train, X_test, y_train, y_test = engineer.create_feature_matrices(
-        train_df, test_df
-    )
-
-    feature_dimensionality = X_train.shape[1]
+    lowercase_flag = args.lowercase.lower() == "true"
+    stop_words_value = None if args.stop_words.lower() == "none" else args.stop_words
 
     # -----------------------
     # 3. Model training
     # -----------------------
+    # -----------------------
+# 3. Model training
+# -----------------------
     trainer = ModelTrainer()
-    start_time = time.time()
-    model = trainer.train(X_train, y_train)
-    training_time = time.time() - start_time
+    evaluator = Evaluator()
 
+    vectorizer_params = {
+        "token_pattern": args.token_pattern,
+        "max_features": args.max_features,
+    }
 
+    optimization_summary = None
+
+    if args.optimize:
+        best_overall = None
+
+        for token_pattern in OPTIMIZATION_GRID["token_pattern"]:
+            for max_features in OPTIMIZATION_GRID["max_features"]:
+                engineer = FeatureEngineer(
+                    token_regex=token_pattern,
+                    max_features=max_features,
+                    log_mlflow_params=False,
+                )
+                vectorizer = engineer.build_vectorizer()
+                vectorizer.set_params(
+                    lowercase=lowercase_flag,
+                    stop_words=stop_words_value,
+                )
+
+                X_train_candidate, _, y_train_candidate, _ = (
+                    engineer.create_feature_matrices(train_df, test_df)
+                )
+
+                base_model = trainer.create_model()
+                _, best_params, best_score = evaluator.hyperparameter_optimization_cv(
+                    base_model,
+                    OPTIMIZATION_GRID["model_params"],
+                    X_train_candidate,
+                    y_train_candidate,
+                )
+
+                if not best_overall or best_score > best_overall["score"]:
+                    best_overall = {
+                        "score": best_score,
+                        "params": best_params,
+                        "vectorizer_params": {
+                            "token_pattern": token_pattern,
+                            "max_features": max_features,
+                        },
+                    }
+
+        if not best_overall:
+            raise RuntimeError("Hyperparameter optimization did not evaluate any configuration.")
+
+        vectorizer_params = best_overall["vectorizer_params"]
+        engineer = FeatureEngineer(
+            token_regex=vectorizer_params["token_pattern"],
+            max_features=vectorizer_params["max_features"],
+        )
+        vectorizer = engineer.build_vectorizer()
+        vectorizer.set_params(
+            lowercase=lowercase_flag,
+            stop_words=stop_words_value,
+        )
+        X_train, X_test, y_train, y_test = engineer.create_feature_matrices(
+            train_df, test_df
+        )
+        feature_dimensionality = X_train.shape[1]
+        start_time = time.time()
+        model = trainer.train(X_train, y_train, **best_overall["params"])
+        training_time = time.time() - start_time
+        mlflow.log_metric("best_cv_f1", best_overall["score"])
+        optimization_summary = {
+            "best_cv_score": best_overall["score"],
+            "vectorizer": vectorizer_params,
+            "model_params": best_overall["params"],
+        }
+
+    else:
+        engineer = FeatureEngineer(
+            token_regex=args.token_pattern,
+            max_features=args.max_features,
+        )
+
+        vectorizer = engineer.build_vectorizer()
+
+        vectorizer.set_params(
+            lowercase=lowercase_flag,
+            stop_words=stop_words_value,
+        )
+
+        X_train, X_test, y_train, y_test = engineer.create_feature_matrices(
+            train_df, test_df
+        )
+
+        feature_dimensionality = X_train.shape[1]
+
+        start_time = time.time()
+        model = trainer.train(X_train, y_train)
+        training_time = time.time() - start_time
     predictions = trainer.predict(model, X_test)
+
+
 
     # -----------------------
     # 4. Evaluation
@@ -180,9 +291,9 @@ def run_pipeline(args):
     mlflow.log_params(
         {
             "scenario": args.scenario,
-            "token_pattern": args.token_pattern,
-            "max_features": args.max_features,
-            "lowercase": lowercase,
+            "token_pattern": vectorizer_params["token_pattern"],
+            "max_features": vectorizer_params["max_features"],
+            "lowercase": lowercase_flag,
             "stop_words": args.stop_words,
             "model_type": "logistic_regression",
         }
@@ -204,6 +315,8 @@ def run_pipeline(args):
     )
 
     print_metrics_summary(metrics, tp, fp, fn, tn)
+    if optimization_summary:
+        print_optimization_summary(optimization_summary, metrics["f1"])
 
 
 def main():

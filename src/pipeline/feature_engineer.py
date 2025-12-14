@@ -67,11 +67,13 @@ class FeatureEngineer:
         token_regex: str = TOKEN_REGEX,
         max_features: int = NB_FEATURES,
         preprocessor: Callable[[str], str] = preprocess,
+        log_mlflow_params: bool = True,
     ):
         """Initialize the feature engineer."""
         self.token_regex = token_regex
         self.max_features = max_features
         self.preprocessor = preprocessor
+        self.log_mlflow_params = log_mlflow_params
 
         self.vectorizer: Optional[CountVectorizer] = None
         self.feature_names_: Optional[np.ndarray] = None
@@ -111,7 +113,7 @@ class FeatureEngineer:
         )
 
         # MLflow logging (only if an active run exists)
-        if mlflow.active_run():
+        if self.log_mlflow_params and mlflow.active_run():
             mlflow.log_params(
                 {
                     "fe_vectorizer": "CountVectorizer",
