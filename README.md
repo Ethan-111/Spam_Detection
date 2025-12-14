@@ -1,10 +1,5 @@
 ## Auteurs 
-Goosse Matthieu
-Personnaz Ethân
-Samson Ethan
-Guillou Pol
-Le Niniven Chloé
-
+This project was made by Matthieu Goosse, Personnaz Ethân, Samson Ethan, Guillou Pol & Le Niniven Chloé
 
 ## Overview
 
@@ -99,7 +94,7 @@ Options supplémentaires :
 * `--list` pour connaître la liste des modules qu'il est possible de tester ;
 
 
-## Basic usage
+## Usage de base
 Lance le scénario SMS par défaut avec la configuration standard.
 
 ```bash
@@ -126,7 +121,7 @@ uv run python scripts/run_pipeline.py --stop-words english
 ```
 
 Supprime les mots vides (stop words) anglais pendant la vectorisation.
-### Scenario comparisons
+### Comparer différents scénarios
 
 ```bash
 uv run python scripts/run_pipeline.py --scenario combined
@@ -140,7 +135,7 @@ uv run python scripts/run_pipeline.py --scenario transfer --stop-words english
 
 Entraîne sur les SMS, évalue sur les Emails (transfert), en supprimant les mots vides anglais.
 
-### Optimization runs
+### Optimisation de la pipeline
 
 ```bash
 uv run python scripts/run_pipeline.py --optimize
