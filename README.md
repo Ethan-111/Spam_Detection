@@ -1,93 +1,330 @@
-# spamdetection
+## Auteurs 
+Goosse Matthieu
+Personnaz Ethân
+Samson Ethan
+Guillou Pol
+Le Niniven Chloé
 
 
+## Overview
 
-## Getting started
+Ce projet met en place une pipeline NLP complet, structuré et reproductible pour la détection automatique de spam à partir de messages textuels, en s’appuyant sur deux canaux de communication distincts : SMS et Email.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+La détection de spam est un enjeu clé pour de nombreux produits numériques (messageries, services clients, plateformes de communication), car un mauvais filtrage entraîne :
+- une dégradation de l’expérience utilisateur (spam non filtré),
+- une perte de confiance (faux positifs bloquant des messages légitimes),
+- et des coûts opérationnels (modération, support, surcharge des systèmes).
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Ce projet vise à proposer une baseline NLP robuste, interprétable et facilement déployable, permettant d’analyser précisément l’impact des choix de prétraitement textuel et des scénarios de données (un seul domaine, ou plusieurs domaines).
 
-## Add your files
+### Objectif Métier Principal
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Fournir un pipeline de classification de spam capable de :
+- **Maximiser le F1-score**, afin d’équilibrer précision (éviter les faux négatifs surtout)
+- **Mesurer explicitement la robustesse au changement de domaine**, notamment lors d’un déploiement multi-canaux (SMS → Email),
+- **Garantir la reproductibilité et la traçabilité** des expériences via MLflow.
 
+
+## Structure du projet
+
+```text
+├── data/                   # Données brutes 
+├── mlruns/                 # Logs et artefacts MLflow
+├── notebooks/
+│   └── spam_todo.ipynb     # Notebook d'exploration et d'analyse initiale
+├── scripts/
+│   ├── run_pipeline.py     # Point d'entrée principal du pipeline
+│   └── run_tests.py        # Lancement des tests techniques
+├── src/
+│   ├── pipeline/           # Modules principaux du pipeline NLP
+│   │   ├── __init__.py
+│   │   ├── data_processor.py
+│   │   ├── evaluator.py
+│   │   ├── feature_engineer.py
+│   │   └── model_trainer.py
+│   └── utils/              # Configuration, logging et utilitaires
+│       ├── config.py
+│       ├── logger.py
+│       └── utils.py
+└── tests/                  # Tests unitaires et d’intégration
+    ├── test_data_processor.py
+    ├── test_evaluator.py
+    ├── test_feature_engineer.py
+    └── test_model_trainer.py
 ```
-cd existing_repo
-git remote add origin https://gitlab.imt-atlantique.fr/p23guill/spamdetection.git
-git branch -M main
-git push -uf origin main
+## Installation 
+Cloner le dépôt
+```bash
+git clone <URL_DU_DEPOT>
+cd spamdetection_pol
 ```
 
-## Integrate with your tools
+Installer uv 
+```bash
+pip install uv
+```
+Créer l’environnement virtuel et installer les dépendances
+```bash
+uv sync
+```
 
-- [ ] [Set up project integrations](https://gitlab.imt-atlantique.fr/p23guill/spamdetection/-/settings/integrations)
+ Vérifier l’installation en lançant les tests
+ ```bash
+uv run python scripts/run_tests.py
+```
 
-## Collaborate with your team
+Lancer l’interface MLflow
+```bash
+uv run mlflow ui
+```
+Pour exécuter le pipeline
+```bash
+uv run python scripts/run_pipeline.py
+```
+## Basic usage
+Lance le scénario SMS par défaut avec la configuration standard.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+uv run python scripts/run_pipeline.py --scenario email
+```
 
-## Test and Deploy
+Évalue le pipeline uniquement sur la division "email" des données.
+### Custom preprocessing
 
-Use the built-in continuous integration in GitLab.
+```bash
+uv run python scripts/run_pipeline.py --token-pattern "(?u)\\b[A-Za-z]{3,}\\b"
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+Utilise une expression régulière (regex) qui ne conserve que les tokens alphabétiques de longueur ≥ 3.
 
-***
+```bash
+uv run python scripts/run_pipeline.py --max-features 2000 --lowercase false
+```
 
-# Editing this README
+Limite le vocabulaire à 2 000 termes tout en préservant la casse d'origine (majuscules/minuscules).
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```bash
+uv run python scripts/run_pipeline.py --stop-words english
+```
 
-## Suggestions for a good README
+Supprime les mots vides (stop words) anglais pendant la vectorisation.
+### Scenario comparisons
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```bash
+uv run python scripts/run_pipeline.py --scenario combined
+```
 
-## Name
-Choose a self-explaining name for your project.
+Entraîne et teste sur le jeu de données fusionné SMS + Email.
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+uv run python scripts/run_pipeline.py --scenario transfer --stop-words english
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Entraîne sur les SMS, évalue sur les Emails (transfert), en supprimant les mots vides anglais.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### Optimization runs
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+uv run python scripts/run_pipeline.py --optimize
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Cherche dans la grille prédéfinie sur le scénario SMS, puis évalue le modèle sélectionné sur la division de test SMS.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```bash
+uv run python scripts/run_pipeline.py --scenario email --optimize
+```
+Exécute le même flux d'optimisation mais en utilisant uniquement la division train/test des emails.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+uv run python scripts/run_pipeline.py --scenario combined --optimize --max-features 4000
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+## Pipeline
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+1. **Chargement et validation des données**
+   - Chargement des jeux de données SMS et Email bruts
+   - Validation du schéma et de l’intégrité des labels
+   - Suppression des doublons exacts
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+2. **Stratégies de découpage des données**
+   - SMS uniquement
+   - Email uniquement
+   - Combiné (SMS ∪ Email)
+   - Transfert inter-domaine (entraînement sur SMS → évaluation sur Email)
 
-## License
-For open source projects, say how it is licensed.
+3. **Prétraitement du texte et vectorisation**
+    - Prétraitement NLP 
+   - Extraction de caractéristiques par Bag-of-Words
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+4. **Entraînement du modèle**
+   - Régression Logistique
+
+5. **Évaluation et traçabilité**
+   - Évaluation centrée sur la Précision / le Recall / le F1-score
+   - Analyse via matrice de confusion
+   - Suivi des expériences avec MLflow pour la reproductibilité
+
+
+
+## Choix de prétraitement 
+
+Cette section détaille les principaux choix de prétraitement NLP, et les motivations derrière ces choix
+
+---
+
+### Suppression des doublons
+
+**Ce qui est fait**
+- Les lignes strictement identiques sont supprimées séparément dans les jeux de données SMS et Email, avant tout découpage.
+
+**Pourquoi**
+- Évite toute fuite de données entre les ensembles d’entraînement et de test.
+- Empêche une inflation artificielle des performances due à la répétition de templates de spam.
+
+**Impact**
+- **Performance du modèle** : métriques plus réalistes et représentatives.
+- **Biais / équité** : réduction de la sur-représentation de campagnes de spam très répétitives.
+- **Métier** : évite une fausse confiance lors d’un déploiement sur des flux réels.
+
+---
+
+### Découpage train / test stratifié
+
+**Ce qui est fait**
+- Tous les découpages aléatoires utilisent une stratification sur les labels.
+- Le ratio spam / ham est conservé entre les ensembles d’entraînement et de test.
+
+**Pourquoi**
+- Les jeux de données de spam sont naturellement déséquilibrés.
+- Un découpage non stratifié peut produire des métriques instables et trompeuses.
+
+---
+
+### Stratégies de découpage : SMS / Email / Combiné / Transfert
+
+**Ce qui est fait**
+- Quatre scénarios expérimentaux explicites :
+  - `sms` : classification intra-domaine sur les SMS
+  - `email` : classification intra-domaine sur les Emails
+  - `combined` : entraînement et test sur un corpus mixte SMS + Email
+  - `transfer` : entraînement sur SMS, évaluation sur Email (sans mélange)
+
+**Pourquoi**
+- Le langage du spam varie fortement selon le canal de communication.
+- Le scénario de transfert permet de mesurer explicitement la **robustesse au changement de domaine**.
+
+---
+
+### Normalisation des valeurs numériques
+
+**Ce qui est fait**
+- Toutes les séquences de chiffres sont remplacées par un token unique `<NUM>`.
+
+**Pourquoi**
+- Évite une explosion de la taille du vocabulaire (numéros, identifiants, montants).
+- Préserve le signal sémantique « présence d’un nombre ».
+
+---
+
+### Tokenisation via expressions régulières
+
+**Ce qui est fait**
+- L’extraction des tokens est contrôlée explicitement par des expressions régulières.
+- Différents patterns ont été explorés :
+  - `\S+` ( tout les caractère non blanc (lettres, chiffres, symboles, ponctuation) et non séparé par un espace )
+  - `\b\w+\b` ( mots alphanumériques)
+  - Tokens alphabétiques uniquement
+  - Contraintes de longueur sur les tokens
+
+**Pourquoi**
+- La tokenisation influence fortement le bruit, la taille du vocabulaire et la généralisation.
+- Une tokenisation basée sur des regex reste transparente et facilement débogable.
+
+---
+
+### Mise en minuscules
+
+**Ce qui est fait**
+- Mise en minuscules optionnelle avant la vectorisation.
+
+**Pourquoi**
+- Réduit la taille du vocabulaire.
+- Limite les incohérences liées à la casse dans les messages utilisateurs.
+
+---
+
+### Suppression des stop words 
+
+**Ce qui est fait**
+- Possibilité d’utiliser une liste intégrée de stop words en anglais.
+
+**Pourquoi**
+- Supprime des tokens très fréquents mais peu informatifs.
+
+---
+
+### Taille du vocabulaire (`max_features`)
+
+**Ce qui est fait**
+- Limitation explicite de la taille du vocabulaire (par exemple 2k à 10k tokens).
+
+**Pourquoi**
+- Contrôle la sparsité des matrices.
+- Réduit le temps d’entraînement et le risque de surapprentissage sur des tokens rares ou spécifiques à un domaine.
+
+---
+
+## Performances du modèle
+
+### Les résulats de tout les benchmarks sont dans caputure\preuve.md
+
+### Performances globales par scénario (CountVectorizer, Régression Logistique)
+
+| Scénario               | Accuracy | Precision | Recall | F1-score   | TP   | FP   | FN  | TN   | Dimension des features |
+| ---------------------- | -------- | --------- | ------ | ---------- | ---- | ---- | --- | ---- | ---------------------- |
+| SMS                    | 0.9826   | 0.9667    | 0.8923 | 0.9280     | 116  | 4    | 14  | 900  | 5000                   |
+| Email                  | 0.9716   | 0.9560    | 0.9477 | 0.9518     | 326  | 15   | 18  | 803  | 5000                   |
+| Combiné                | 0.9781   | 0.9712    | 0.9262 | **0.9482** | 439  | 13   | 35  | 1709 | 5000                   |
+| Transfert (SMS → Email)| 0.6163   | 0.4240    | 0.8300 | **0.5613** | 1426 | 1937 | 292 | 2154 | 5000                   |
+
+**Point clé**  
+Le scénario de *transfert* met en évidence une chute marquée de la précision, soulignant les risques d’un déploiement multi-canaux sans adaptation de domaine.
+
+---
+
+### Expériences SMS – comparaison du prétraitement et de l’optimisation
+
+| Run                           | token_pattern | max_features | lowercase | stop_words | Accuracy | Precision | Recall | F1-score   | Temps d’entraînement (min) |
+| ----------------------------- | ------------- | ------------ | --------- | ---------- | -------- | --------- | ------ | ---------- | ------------------------- |
+| sms_count_5000 (baseline)     | `(\S+)`       | 5000         | True      | none       | 0.9826   | 0.9667    | 0.8923 | **0.9280** | 0.0665                    |
+| sms_count_5000 (no lowercase) | `(\S+)`       | 5000         | False     | none       | 0.9807   | 0.9661    | 0.8769 | 0.9194     | 0.0666                    |
+| sms_count_5000 + stopwords    | `(\S+)`       | 5000         | True      | english    | 0.9845   | 0.9524    | 0.9231 | **0.9375** | 0.0709                    |
+| sms_count_2000 (optimize)     | `\b\w+\b`     | 2000         | True      | none       | 0.9845   | 0.9524    | 0.9231 | **0.9375** | 0.0709                    |
+
+---
+
+### Exécutions optimisées (validation croisée sur l’ensemble d’entraînement)
+
+| Scénario           | token_pattern      | max_features | Accuracy | Precision | Recall | F1-score   | Temps d’entraînement (min) |
+| ------------------ | ------------------ | ------------ | -------- | --------- | ------ | ---------- | ------------------------- |
+| Email (optimisé)   | `\b[A-Za-z]{2,}\b` | 10000        | 0.9707   | 0.9669    | 0.9331 | **0.9497** | 5.80                      |
+| Combiné (optimisé) | `\b[A-Za-z]{2,}\b` | 10000        | 0.9745   | 0.9707    | 0.9093 | **0.9390** | 15.31                     |
+
+
+## Bilan sur le projet
+
+**Valeur Ajoutée** : Détection de spam multi-canal
+Le pipeline permet de détecter efficacement les messages indésirables sur deux canaux de communication (SMS et Email). Les performances globales sont très satisfaisantes en intra-domaine (F1-score ~0.95), ce qui démontre que le modèle capture correctement le signal pertinent du spam. En revanche, la robustesse au transfert inter-domaine (SMS → Email) reste limitée (F1-score ~0.56), indiquant une sensibilité au changement de vocabulaire et de style de message selon le canal.
+
+**Usage recommandé** :
+
+Le modèle est pleinement exploitable pour un filtrage automatique dans un seul canal (SMS ou Email).
+
+Pour un système multi-canal, un ré-entraînement ou une adaptation par domaine est nécessaire avant déploiement pour éviter une multiplication des faux positifs.
+
+**Impact** :
+
+Réduction significative des messages indésirables pour les utilisateurs, améliorant l’expérience et la confiance dans les services numériques.
+
+Réduction des coûts opérationnels liés à la modération manuelle et au support client.
